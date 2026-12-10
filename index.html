@@ -55,6 +55,14 @@ main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;
 .meta a{text-decoration:none;border-bottom:1px solid rgba(255,238,224,.4)}
 .meta a:hover{color:#ff8c5a;border-color:#ff8c5a}
 
+/* sound toggle for the menu song */
+.snd{position:fixed;z-index:2;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));
+  display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid rgba(255,238,224,.35);background:rgba(26,11,3,.55);
+  color:rgba(255,238,224,.9);font:500 .7rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.snd:hover{border-color:#ff8c5a;color:#ff8c5a}
+.snd svg{width:16px;height:16px}
+.snd .off{display:none}.snd[aria-pressed="false"] .on{display:none}.snd[aria-pressed="false"] .off{display:inline}
+
 @media (prefers-reduced-motion:reduce){.bg img{animation:none}}
 </style>
 </head>
@@ -68,6 +76,16 @@ main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;
     <source src="assets/lockcity.mp4" type="video/mp4">
   </video>
 </div>
+
+<!-- the main menu song, quiet; browsers only allow sound after the visitor interacts with the page -->
+<audio id="song" loop preload="auto">
+  <source src="assets/mainsoles.ogg" type="audio/ogg; codecs=opus">
+  <source src="assets/mainsoles.mp3" type="audio/mpeg">
+</audio>
+<button class="snd" id="snd" type="button" aria-pressed="true" aria-label="Music">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg>
+  <span class="on">Music on</span><span class="off">Music off</span>
+</button>
 
 <main>
   <img class="logo" src="assets/logo-new.png" alt="Soles" width="1640" height="664">
@@ -87,6 +105,30 @@ main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v.remove(); return; }
   v.addEventListener('playing', function () { v.classList.add('on'); });
   v.addEventListener('error', function () { v.remove(); }, true);
+})();
+
+(function () {
+  var song = document.getElementById('song'), btn = document.getElementById('snd');
+  var VOLUME = 0.25;   // low, under everything else
+  song.volume = VOLUME;
+  var wanted = localStorage.getItem('solesMusic') !== 'off';
+  function show() { btn.setAttribute('aria-pressed', wanted ? 'true' : 'false'); }
+  function tryPlay() { if (wanted && song.paused) song.play().then(show, show); }
+  // start on the first interaction anywhere (browsers block sound before one)
+  function firstTouch(e) {
+    if (e.target.closest && e.target.closest('#snd')) return;
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (t) { removeEventListener(t, firstTouch, true); });
+    tryPlay();
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (t) { addEventListener(t, firstTouch, true); });
+  btn.addEventListener('click', function () {
+    wanted = !wanted || song.paused;
+    localStorage.setItem('solesMusic', wanted ? 'on' : 'off');
+    if (wanted) song.play().then(show, show); else { song.pause(); show(); }
+  });
+  song.addEventListener('play', show); song.addEventListener('pause', show);
+  tryPlay();   // plays straight away where the browser allows it
+  show();
 })();
 </script>
 </body>
